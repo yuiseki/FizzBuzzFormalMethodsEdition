@@ -1,0 +1,133 @@
+# Continuous formal verification. Each stage records its checks in
+# reports/latest/results.tsv; the `report` job merges them and fails unless
+# every check is PASS (FAIL, TIMEOUT, UNSUPPORTED, SKIPPED and missing stages
+# all fail the workflow).
+name: verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  stage:
+    name: ${{ matrix.stage }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [build, test, prove, model-check, verify-impl]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools
+            ~/.rustup/toolchains
+            ~/.quint
+          key: tools-${{ hashFiles('scripts/toolchain.env', 'scripts/setup.sh') }}
+      - name: Cache Lean
+        if: matrix.stage == 'prove'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lake
+          key: lake-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+      - name: Setup pinned toolchains
+        run: scripts/setup.sh
+      - name: Run stage
+        run: scripts/stage.sh ${{ matrix.stage }}
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.stage }}
+          path: reports/latest
+          if-no-files-found: error
+
+  report:
+    needs: stage
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: artifacts
+      - name: Merge results
+        run: |
+          mkdir -p reports/latest/logs
+          first=1
+          for f in artifacts/results-*/results.tsv; do
+            if [ $first = 1 ]; then cat "$f"; first=0; else tail -n +2 "$f"; fi
+          done > reports/latest/results.tsv
+          cp -r artifacts/results-*/logs/* reports/latest/logs/ 2>/dev/null || true
+          cp artifacts/results-prove/axiom_audit.txt reports/latest/ 2>/dev/null || true
+      - name: Report
+        run: |
+          python3 scripts/report.py; code=$?
+          cat reports/latest/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: verification-report
+          path: reports/latest
+
+  mutation:
+    # Long-running evaluation of the verifiers themselves: weekly and on demand.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools
+            ~/.rustup/toolchains
+            ~/.quint
+          key: tools-${{ hashFiles('scripts/toolchain.env', 'scripts/setup.sh') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lake
+          key: lake-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+      - run: scripts/setup.sh
+      - run: lake build
+      - run: python3 tests/mutation/run.py
+      - run: scripts/cargo_mutants.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation-report
+          path: reports/latest
