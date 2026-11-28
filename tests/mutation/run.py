@@ -143,7 +143,9 @@ def source_fingerprint(commit):
     for line in sorted(out.splitlines()):
         meta, name = line.split("\t", 1)
         # The runner itself and Markdown cannot change what a verifier decides.
-        if name == "tests/mutation/run.py" or name.endswith(".md"):
+        # mutants.json is excluded too: each result key already contains its
+        # own mutant's definition.
+        if name in ("tests/mutation/run.py", "tests/mutation/mutants.json") or name.endswith(".md"):
             continue
         h.update((name + " " + meta.split()[2] + "\n").encode())
     return h.hexdigest()
@@ -279,7 +281,16 @@ def run(cmd, cwd, timeout, log, env=None):
     return ("PASS" if code == 0 else "UNSUPPORTED" if code == 3 else "FAIL"), secs
 
 
-def verdict(status):
+# Methods that *run* code. For them, exceeding the time limit means the code
+# did not terminate, which is a detection. For model checkers and provers a
+# timeout only means the tool did not finish: inconclusive. (Mutant Q08 once
+# made Apalache slower than its limit and was reported as "detected".)
+EXECUTES = {"unit+cli tests", "proptest", "quint-connect MBT", "quint-connect MBT (vs correct Rust)"}
+
+
+def verdict(status, method=None):
+    if status == "TIMEOUT" and method is not None and method not in EXECUTES:
+        return "inconclusive (timeout)"
     return {"PASS": "missed", "FAIL": "DETECTED", "TIMEOUT": "DETECTED (timeout)",
             "KILLED": "inconclusive (killed: resource limit)",
             "ERROR": "inconclusive (tool error, see log)",
@@ -354,7 +365,7 @@ def with_evidence(method, status, *logs):
 def record(ctx, kind, m, method, status, secs, timeout, detail=""):
     rec = {"key": result_key(ctx.fp, m, method), "kind": kind, "mutant": m["id"],
            "name": m["name"], "file": m.get("file", "-"), "method": method, "status": status,
-           "verdict": (verdict(status) if status in ("PASS", "FAIL", "TIMEOUT", "KILLED", "ERROR",
+           "verdict": (verdict(status, method) if status in ("PASS", "FAIL", "TIMEOUT", "KILLED", "ERROR",
                                                  "UNSUPPORTED")
                        else status) + detail,
            "secs": round(secs, 1), "timeout": timeout,
