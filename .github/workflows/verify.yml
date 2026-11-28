@@ -124,7 +124,7 @@ jobs:
           key: lake-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
       - run: scripts/setup.sh
       - run: lake build
-      - run: python3 tests/mutation/run.py
+      - run: python3 tests/mutation/run.py --mode full --jobs 2 --fresh
       - run: scripts/cargo_mutants.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

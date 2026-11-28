@@ -1,121 +1,35 @@
-# Learning path: one program, many kinds of evidence
+# Code-reading map
 
-This guide walks through the repository in an order that builds intuition:
-each step answers a question the previous one could not. Every command below
-is one that `make verify` runs.
+This is not a textbook. The explanations live in the source files, next to
+the code they explain. This page only tells you which file to open next and
+what question it answers. Each step assumes the previous ones.
 
-## 0. The program
+| # | open this file | the question it answers | concepts introduced there |
+|---|---|---|---|
+| 1 | [SPECIFICATION.md](../SPECIFICATION.md) | What exactly is "correct FizzBuzz", including N = 0, bad input, and 64-bit limits? | requirements with identifiers (R1–R5) |
+| 2 | [implementation/rust/src/classify.rs](../implementation/rust/src/classify.rs) | What is being verified? Why is the result an enum, not a string? | algebraic data types; code shared by several verifiers |
+| 3 | [implementation/rust/src/sequence.rs](../implementation/rust/src/sequence.rs) | Why does a counter need an invariant? Why worry about overflow in FizzBuzz? | state machines; invariants; Verus `requires`/`ensures`/`invariant`/`decreases` |
+| 4 | [spec/lean/FizzBuzzSpec/Classification.lean](../spec/lean/FizzBuzzSpec/Classification.lean) | How can a type be a proposition and a program be a proof? | propositions as types (Curry–Howard); ℕ vs `u64`; independent specification |
+| 5 | [spec/lean/FizzBuzzSpec/Period.lean](../spec/lean/FizzBuzzSpec/Period.lean), [Sequence.lean](../spec/lean/FizzBuzzSpec/Sequence.lean) | What else must be true if the spec is right? | universally quantified theorems; proofs by induction; tag vs value periodicity |
+| 6 | [scripts/lean/AxiomAudit.lean](../scripts/lean/AxiomAudit.lean) | How do we know no proof cheated? | axioms; `sorry`; what the Lean kernel checks |
+| 7 | [verification/aeneas/README.md](../verification/aeneas/README.md), then [Correctness.lean](../verification/aeneas/proofs/FizzBuzzRefinement/Correctness.lean) | How does a Lean proof talk about Rust code? | functional translation; `Result`; refinement; abstraction function |
+| 8 | [verification/verus/main.rs](../verification/verus/main.rs) | How does a verifier check annotated Rust directly? | deductive verification; Hoare triples; SMT |
+| 9 | [verification/kani/src/harnesses.rs](../verification/kani/src/harnesses.rs) | How can "all 2^64 inputs" be checked without running them? | symbolic execution; bit-precise model checking; bounded vs unbounded |
+| 10 | [spec/quint/fizzbuzz.qnt](../spec/quint/fizzbuzz.qnt) | What can go wrong in the *process* of printing, beyond one classification? | state variables; nondeterminism; safety vs liveness; fairness; TLC vs Apalache |
+| 11 | [tests/model_based/tests/quint_connect.rs](../tests/model_based/tests/quint_connect.rs) | How do we know the model and the code describe the same thing? | model-based testing; observable state |
+| 12 | [tests/property_based/tests/properties.rs](../tests/property_based/tests/properties.rs) | Why still test after proving? | properties vs theorems; independent oracles |
+| 13 | [tests/mutation/README.md](../tests/mutation/README.md) | Do the checks actually catch bugs? Which ones catch which? | mutation testing; equivalent mutants; blind spots |
+| 14 | [scripts/README.md](../scripts/README.md), [.github/workflows/verify.yml](../.github/workflows/verify.yml) | How is assurance kept, not just obtained once? | pinned toolchains; drift checks; negative controls; result recording |
+| 15 | [ASSURANCE_CASE.md](../ASSURANCE_CASE.md), [TRUSTED_COMPUTING_BASE.md](../TRUSTED_COMPUTING_BASE.md), [VERIFICATION_MATRIX.md](../VERIFICATION_MATRIX.md) | What is established in the end, and what is not? | assurance cases; trusted computing base |
 
-```rust
-pub fn classify(n: u64) -> Classification {
-    if n % 15 == 0 {
-        Classification::FizzBuzz
-    } else if n % 3 == 0 {
-        Classification::Fizz
-    } else if n % 5 == 0 {
-        Classification::Buzz
-    } else {
-        Classification::Number(n)
-    }
-}
-```
+## Shortcuts by interest
 
-`Generator::step` walks `current` from 0 to `limit`, returning one
-classification per call. The CLI renders each one and prints it.
+- *"I only care about theorem proving."* 4 → 5 → 6 → 7.
+- *"I write Rust and want to verify it."* 2 → 3 → 8 → 9 → 7.
+- *"I design distributed or concurrent systems."* 10 → 11 → 13.
+- *"I run CI for a team."* 14 → 13 → 15.
 
-## 1. Tests: "does it work on the cases I tried?"
+## Running what you read
 
-`scripts/unit.sh` runs examples; `scripts/proptest.sh` runs properties on
-thousands of random inputs. The oracles are deliberately *different* from
-the code: divisibility by 3 is decided by the digit sum, by 5 by the last
-digit. A test whose oracle copies the implementation proves nothing.
-
-What tests cannot do: say anything about the 2^64 − 4096 inputs they did not
-try. In the mutation experiment, Proptest misses nothing here only because
-FizzBuzz bugs tend to show up on many inputs; that is luck, not a guarantee.
-
-## 2. Specification: "what does *correct* even mean?"
-
-`spec/lean/FizzBuzzSpec/Classification.lean` defines the requirement over the
-mathematical naturals with the divisibility relation `∣`. Two choices matter:
-
-- The result is an algebraic data type, not a string. "Fizz" as text is a
-  rendering concern (`Render.lean`), so a typo in a string cannot hide a
-  logic error and vice versa.
-- The specification never says `15`. The implementation does. The bridge is a
-  theorem (`fizzbuzz_iff : classify n = .fizzBuzz ↔ 15 ∣ n`), so the proof
-  that the code meets the spec is not "the same definition twice".
-
-Then prove facts *about the specification* (Sequence.lean, Period.lean):
-counts (`⌊N/3⌋ − ⌊N/15⌋` Fizz...), conservation, and periodicity. Note the
-difference between the tag sequence (period 15, and every period is a
-multiple of 15) and the full output (not periodic at all, because `Number n`
-carries `n`). Confusing the two is a classic specification bug.
-
-`scripts/axiom_audit.sh` prints `#print axioms` for every main theorem and
-fails if anything beyond Lean's three standard axioms appears.
-
-## 3. Connecting code to the spec: Aeneas
-
-`scripts/aeneas_extract.sh` runs Charon (Rust MIR → LLBC) and Aeneas (LLBC →
-Lean) on the very same Rust file. Read `verification/aeneas/lean/Fizzbuzz.lean`:
-every `%` and `+` returns a `Result`, because in Rust they can panic or
-overflow. `verification/aeneas/proofs/FizzBuzzRefinement/Correctness.lean`
-proves that the generated functions return `ok` (never fail) with the value the
-specification demands, for every `u64`. The loop is proved by induction on
-the number of remaining iterations.
-
-What this does *not* give: a guarantee about the binary. The translation is
-trusted (TRUSTED_COMPUTING_BASE.md).
-
-## 4. Deductive verification in the code: Verus
-
-`verification/verus/main.rs` includes the same Rust files. The annotations
-live in the source as `#[cfg_attr(verus_keep_ghost, verus_spec(...))]`, so the
-normal build ignores them (ADR 0001). Verus turns them into verification
-conditions for Z3: postconditions of `classify`, loop invariants and a
-`decreases` measure for `sequence`, and implicit overflow checks everywhere.
-
-## 5. Bit-precise model checking: Kani
-
-`verification/kani/src/harnesses.rs`. `kani::any::<u64>()` is *every* `u64`
-at once: `classify_correct_for_all_u64` is a complete check, not a sample.
-Loops are different: `sequence_correct_up_to_6` only covers `n ≤ 6`
-(unwind 8). The mutation experiment shows what that costs: a bug that only
-appears at multiples of 15 sails through that harness, while the loop-free
-harnesses catch it.
-
-## 6. The process as a state machine: Quint, Apalache, TLC
-
-`spec/quint/fizzbuzz.qnt` separates *classify* from *emit*, adds a *Done*
-phase, and keeps the previous output in ghost variables so that "written
-lines never change" can be an invariant. `N` is chosen nondeterministically
-(ADR 0004), so one run covers all `N ≤ MAX_N`.
-
-- Simulation (`quint run`) samples random behaviors: **testing**.
-- Apalache checks every behavior up to k steps symbolically: **bounded**.
-- TLC enumerates every reachable state of a finite instance: **exhaustive for
-  that instance**, and it checks liveness.
-
-Liveness needs an assumption: without weak fairness a behavior may stutter
-forever. The negative control `terminationWithoutFairness` is *expected* to
-fail, and `make verify` fails if it ever passes.
-
-None of this is about the Rust code. The model and the code meet in
-`tests/model_based` (Quint Connect): traces generated from the model are
-replayed on `Generator`, comparing the observable state after each step.
-
-## 7. Verifying the verifiers: mutation testing
-
-`make mutation-test` injects defects (wrong order of checks, off-by-one,
-overflow, duplicates, missing lines, reversed order, early stop,
-non-termination, rendering and CLI bugs, and one *equivalent* change) and
-records which method notices. VERIFICATION_MATRIX.md shows that every method
-has blind spots, and why, e.g. Verus and Aeneas never look at `cli.rs`.
-
-## 8. Putting it together
-
-ASSURANCE_CASE.md states the top-level claim and argues for it from the
-pieces above, marking each piece as proof, exhaustive check, bounded check,
-or test, and lists what remains unguaranteed. The habit to take away: never
-let a green check stand for more than it checked.
+Every file names the command that checks it. All of them are run by
+`make verify`; see the root [README](../README.md#running-the-checks).

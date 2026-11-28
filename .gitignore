@@ -5,3 +5,5 @@ target/
 *.log
 _apalache-out/
 states/
+/reports/latest/
+__pycache__/
