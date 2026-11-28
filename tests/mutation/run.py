@@ -32,7 +32,27 @@ WORK = ROOT / "target" / "mutation" / "work"
 BASELINE = {"id": "BASE", "name": "BASELINE (no mutation; every method must pass)",
             "file": "-", "old": None, "new": None}
 
-# (column, command relative to the copy, timeout seconds)
+# Timeouts. The numbers in the tables below are ceilings used only for the
+# BASELINE row. After the baseline, each method's timeout becomes
+#   max(TIMEOUT_FLOOR, TIMEOUT_FACTOR x its baseline duration),
+# because a fixed generous ceiling made the worst case about 30 hours
+# (every method of every mutant hitting its ceiling), longer than the CI job.
+# A mutant that makes a check run past its limit (e.g. non-termination) is
+# reported as "DETECTED (timeout)", never as a plain detection.
+TIMEOUT_FACTOR = 4
+TIMEOUT_FLOOR = 60
+LIMITS = {}  # method -> seconds, filled from the baseline
+
+
+def limit_for(method, ceiling):
+    return LIMITS.get(method, ceiling)
+
+
+def learn_limit(method, secs):
+    LIMITS[method] = max(TIMEOUT_FLOOR, int(TIMEOUT_FACTOR * secs) + 1)
+
+
+# (column, command relative to the copy, ceiling timeout in seconds)
 IMPL_METHODS = [
     ("unit+cli tests", ["scripts/unit.sh"], 300),
     ("proptest", ["scripts/proptest.sh"], 600),
@@ -125,13 +145,14 @@ def impl_mutant(m):
         if m.get("old") is not None:
             apply(tmp / m["file"], m["old"], m["new"])
         env = env_for_copy()
-        for method, cmd, timeout in IMPL_METHODS:
+        for method, cmd, ceiling in IMPL_METHODS:
+            timeout = limit_for(method, ceiling)
             log = log_path(m["id"], method)
             if cmd is not None:
                 status, secs = run(cmd, tmp, timeout, log, env)
                 row[method] = verdict(status)
             else:
-                status, secs = run(["scripts/aeneas_extract.sh"], tmp, 300, log, env)
+                status, secs = run(["scripts/aeneas_extract.sh"], tmp, min(300, timeout), log, env)
                 if status != "PASS":
                     row[method] = "not translated" if status == "FAIL" else verdict(status)
                 else:
@@ -140,6 +161,8 @@ def impl_mutant(m):
                                         timeout, log2, env)
                     secs += secs2
                     row[method] = verdict(status)
+            if m["id"] == "BASE":
+                learn_limit(method, secs)
             print(f"  {m['id']} {method:20s} {row[method]:20s} {secs:7.1f}s", flush=True)
     return row
 
@@ -169,9 +192,12 @@ def model_mutant(m):
             ("tlc every number output", [str(ROOT / "scripts" / "tlc_check.sh"), str(spec),
                                          "fizzbuzz_15", "property", "everyNumberOutput"], 600),
         ]
-        for method, cmd, timeout in checks:
+        for method, cmd, ceiling in checks:
+            timeout = limit_for(method, ceiling)
             log = log_path(m["id"], method)
             status, secs = run(cmd, tmp, timeout, log)
+            if m["id"] == "BASE":
+                learn_limit(method, secs)
             row[method] = verdict(status)
             text = log.read_text(errors="replace")
             if method.startswith("apalache") and status == "FAIL":
@@ -223,6 +249,8 @@ def main():
         if any(base[c] != "missed" for c, _, _ in IMPL_METHODS):
             write_tables(rows, [c for c, _, _ in IMPL_METHODS], "implementation_matrix")
             raise SystemExit("baseline failed: fix the environment before judging mutants")
+        print("  timeouts from baseline: " + ", ".join(f"{k} {v}s" for k, v in LIMITS.items()), flush=True)
+        (OUT / "timeouts.txt").write_text("".join(f"{k}\t{v}\n" for k, v in LIMITS.items()))
         for m in spec["implementation"]:
             if only and m["id"] not in only:
                 continue
@@ -238,6 +266,9 @@ def main():
         if any(base[c] != "missed" for c in cols):
             write_tables(rows, cols, "model_matrix")
             raise SystemExit("baseline failed: fix the environment before judging mutants")
+        print("  timeouts from baseline: " + ", ".join(f"{k} {v}s" for k in cols for v in [LIMITS[k]]), flush=True)
+        with open(OUT / "timeouts.txt", "a") as fh:
+            fh.write("".join(f"{k}\t{LIMITS[k]}\n" for k in cols))
         for m in spec["model"]:
             if only and m["id"] not in only:
                 continue
