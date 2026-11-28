@@ -1,4 +1,5 @@
-# Continuous formal verification. Each stage records its checks in
+# Continuous formal verification (why each practice exists: scripts/README.md).
+# Each stage records its checks in
 # reports/latest/results.tsv; the `report` job merges them and fails unless
 # every check is PASS (FAIL, TIMEOUT, UNSUPPORTED, SKIPPED and missing stages
 # all fail the workflow).

@@ -2,6 +2,23 @@
 //! replayed against the Rust implementation, and after every step the
 //! observable state of the implementation is compared with the model state.
 //!
+//! # Why this test exists when both sides are verified
+//!
+//! TLC and Apalache check the *model*; Verus, Kani and Aeneas check the
+//! *code*. Nothing in either half says the two describe the same system. A
+//! perfectly verified model of the wrong process, or verified code that
+//! implements a different protocol than the model, would leave every check
+//! green. This test is the bridge, and it is a test: it covers the traces it
+//! replays (300 random traces, N ≤ 30, see `scripts/stage.sh`), not all of them.
+//!
+//! The bridge works in both directions, as the mutation experiment shows
+//! (`tests/mutation/README.md`): it catches implementation bugs in
+//! `Generator` (the model says the right thing, the code does not), and it
+//! catches the model bug Q01 (Fizz and Buzz swapped in the model's own
+//! `classifySpec`), which no model checker can see because the model's
+//! invariants use that same function. It does not see bugs in parts of the
+//! code it does not drive, such as `sequence()` (mutants M06–M08).
+//!
 //! Correspondence (model variable <- implementation observation):
 //!   limit   <- Generator.limit
 //!   current <- Generator.current
@@ -137,6 +154,9 @@ impl Driver for FizzBuzzDriver {
 
 /// Random simulation traces of instance `fizzbuzz_mbt`: every N in 0..=30
 /// is a possible initial choice; each trace runs to completion and stutters.
+/// quint-connect runs the Quint simulator (`quint run`) to generate the
+/// traces, then calls `FizzBuzzDriver::step` once per trace step, passing the
+/// action name and its nondeterministic choices (here, `n` of `init`).
 #[quint_run(
     spec = "../../spec/quint/fizzbuzz.qnt",
     main = "fizzbuzz_mbt",

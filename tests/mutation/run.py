@@ -531,7 +531,20 @@ def main():
     ap.add_argument("--fresh", action="store_true", help="discard recorded results")
     ap.add_argument("--no-cache", action="store_true", help="do not seed Cargo target dirs")
     ap.add_argument("--memory", default="8G", help="memory cap per command (systemd scope)")
+    ap.add_argument("--check-applicable", action="store_true",
+                    help="only check that every mutant applies exactly once to the working tree")
     a = ap.parse_args()
+    if a.check_applicable:
+        spec = json.loads((Path(__file__).parent / "mutants.json").read_text())
+        bad = 0
+        for m in spec["implementation"] + spec["model"]:
+            path = ROOT / m.get("file", "spec/quint/fizzbuzz.qnt")
+            n = path.read_text().count(m["old"])
+            if n != 1:
+                print(f"{m['id']}: {n} matches in {path.relative_to(ROOT)}")
+                bad = 1
+        print("all mutants apply exactly once" if not bad else "FAIL: some mutants do not apply")
+        return bad
     global MEMORY
     MEMORY = a.memory
 

@@ -1,7 +1,33 @@
 //! Property-based tests of the specification (SPECIFICATION.md).
 //!
-//! The oracles are deliberately different from the implementation, which uses
-//! `n % 15`, `n % 3`, `n % 5`:
+//! # A property is not a theorem
+//!
+//! Each `proptest!` function states a universally quantified claim ("for all
+//! `n: u64`, …") and checks it on 4096 randomly generated inputs, shrinking a
+//! failure to a small counterexample. Passing means no counterexample was
+//! *found*. The Lean theorem `classify_correct` states the same claim and
+//! proves it for all 2^64 inputs. Why keep both?
+//!
+//! - **Different trusted base.** These tests run the real compiled code
+//!   (rustc 1.89.0, the compiler that builds the shipped binary). The proofs
+//!   are about the Aeneas translation or Verus' view of the code, compiled by
+//!   other rustc versions. A test failure here would expose a gap no proof
+//!   covers.
+//! - **Coverage of the unverified layer.** `render`, `parse_limit` and
+//!   `write_output` have no proofs at all; for them this file is the main
+//!   evidence (together with `implementation/rust/tests/cli.rs`).
+//! - **Cheap and fast**, so it runs on every change, and a counterexample is
+//!   easier to read than a failed proof.
+//!
+//! The mutation experiment also shows where sampling falls short: an overflow
+//! that only happens for `n > u64::MAX - 15` (mutant M05) is essentially never
+//! sampled and passes here, while Kani, Verus and Aeneas catch it.
+//!
+//! # Independent oracles
+//!
+//! A test whose expected value is computed the same way as the code proves
+//! nothing: the same mistake appears on both sides. The implementation uses
+//! `n % 15`, `n % 3`, `n % 5`; the oracles here do not:
 //! * divisibility by 3 is decided by the digit sum of the decimal text,
 //! * divisibility by 5 by the last decimal digit,
 //! * counts use the closed formulas proved in Lean (`fizz_count`, ...).

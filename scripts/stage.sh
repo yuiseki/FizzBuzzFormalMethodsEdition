@@ -15,6 +15,7 @@ build)
   c build.cargo rustc "$RUST_STABLE" "builds with no warnings" "workspace" "-" -- env RUSTFLAGS=-Dwarnings cargo build --workspace --all-targets
   c build.clippy clippy "$RUST_STABLE" "no clippy warnings" "workspace" "-" -- cargo clippy --workspace --all-targets -- -D warnings
   c build.rustdoc rustdoc "$RUST_STABLE" "API documentation builds; no broken intra-doc links" "fizzbuzz crate" "-" -- env RUSTDOCFLAGS=-Dwarnings cargo doc -p fizzbuzz --no-deps
+  c build.mutants_apply python3 "-" "every mutant in tests/mutation applies exactly once" "mutants.json" "-" -- python3 tests/mutation/run.py --check-applicable
   c build.no_unsafe grep "-" "no 'unsafe' in the implementation" "implementation/rust/src" "-" -- bash -c '! grep -rn "unsafe" implementation/rust/src --include=*.rs | grep -v "unsafe_code"'
   ;;
 test)
