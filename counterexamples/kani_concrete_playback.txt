@@ -1,0 +1,23 @@
+Harness (scratch crate, not part of the repository):
+
+    #[kani::proof]
+    fn deliberately_wrong() {
+        let n: u64 = kani::any();
+        kani::assume(n > 20);
+        assert!(fizzbuzz::classify(n) != fizzbuzz::Classification::FizzBuzz);
+    }
+
+Kani 0.68.0, `cargo kani -Z concrete-playback --concrete-playback=print`:
+
+VERIFICATION:- FAILED
+
+Concrete playback unit test for `deliberately_wrong`:
+/// Check for `assertion`: "assertion failed: fizzbuzz::classify(n) != fizzbuzz::Classification::FizzBuzz"
+#[test]
+fn kani_concrete_playback_deliberately_wrong_14449280792122221263() {
+    let concrete_vals: Vec<Vec<u8>> = vec![
+        // 18446744073709551615ul
+        vec![255, 255, 255, 255, 255, 255, 255, 255],
+    ];
+    kani::concrete_playback_run(concrete_vals, deliberately_wrong);
+}

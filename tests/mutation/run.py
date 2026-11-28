@@ -10,8 +10,8 @@ Usage:
 
 Results: reports/latest/mutation/matrix.tsv, matrix.md and one log per run.
 The copy lives under target/mutation/work and shares read-only inputs with
-the original repository (symlinks to .tools and .lake/packages); Cargo builds
-go to target/mutation. A BASELINE row (no mutation) runs first: if any method
+the original repository (symlinks to .tools and .lake/packages); each copy has
+its own Cargo target directory. A BASELINE row (no mutation) runs first: if any method
 fails on the unmodified copy, the run aborts, because a failure would then
 say nothing about the mutants.
 """
@@ -106,8 +106,11 @@ def apply(path, old, new):
 
 
 def env_for_copy():
+    # Each copy builds into its own target/ directory. A shared CARGO_TARGET_DIR
+    # let Kani pick up stale artifacts of a previous mutant (caught by the
+    # baseline check), so builds are never shared between mutants.
     env = dict(os.environ)
-    env["CARGO_TARGET_DIR"] = str(ROOT / "target" / "mutation")
+    env.pop("CARGO_TARGET_DIR", None)
     env.setdefault("RUSTUP_HOME", subprocess.run(["rustup", "show", "home"], capture_output=True,
                                                  text=True).stdout.strip())
     return env

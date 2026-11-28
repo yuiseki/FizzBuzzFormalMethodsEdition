@@ -7,8 +7,10 @@
 setup:            ## install pinned toolchains into .tools/
 	scripts/setup.sh
 
-fresh:            ## start a new results file
-	rm -rf reports/latest && mkdir -p reports/latest
+fresh:            ## start a new results file (keeps mutation results)
+	rm -rf reports/latest/results.tsv reports/latest/results.json reports/latest/REPORT.md \
+	  reports/latest/logs reports/latest/axiom_audit.txt
+	mkdir -p reports/latest
 
 build:            ## fmt, warnings-as-errors build, clippy, no unsafe
 	scripts/stage.sh build
@@ -46,5 +48,4 @@ report:
 
 clean:
 	cargo clean
-	lake clean
 	rm -rf reports/latest spec/quint/_apalache-out

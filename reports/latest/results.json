@@ -1,0 +1,240 @@
+{
+  "commit": "4915e64a6487c3956769783d7fb9e10504fff558",
+  "working_tree_clean": false,
+  "generated_at": "2026-11-28T05:12:26+00:00",
+  "host": "Linux x86_64",
+  "toolchain": {
+    "LEAN_TOOLCHAIN": "leanprover/lean4:v4.36.0",
+    "MATHLIB_REV": "v4.36.0",
+    "RUST_STABLE": "1.89.0",
+    "AENEAS_TAG": "nightly-2026.11.27-0c19cd5",
+    "AENEAS_COMMIT": "0c19cd5bff9298565362c6ca9c4f48a29033a0e9",
+    "CHARON_RUST": "nightly-2026-11-25",
+    "VERUS_TAG": "release/0.2026.11.22.1ce6a59",
+    "VERUS_VERSION": "0.2026.11.22.1ce6a59",
+    "VERUS_RUST": "1.100.0",
+    "KANI_VERSION": "0.68.0",
+    "KANI_RUST": "nightly-2026-08-21",
+    "QUINT_VERSION": "v0.35.0",
+    "APALACHE_VERSION": "v0.63.0",
+    "TLA_TOOLS_VERSION": "v1.8.0",
+    "CARGO_MUTANTS_VERSION": "v27.1.0",
+    "JAVA_MIN": "17"
+  },
+  "overall": "PASS",
+  "status_counts": {
+    "PASS": 19
+  },
+  "stages_not_run": [],
+  "checks": [
+    {
+      "id": "build.fmt",
+      "tool": "rustfmt",
+      "version": "1.89.0",
+      "property": "code is rustfmt-formatted",
+      "scope": "workspace",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "0.1",
+      "log": "logs/build.fmt.log"
+    },
+    {
+      "id": "build.cargo",
+      "tool": "rustc",
+      "version": "1.89.0",
+      "property": "builds with no warnings",
+      "scope": "workspace",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "1.2",
+      "log": "logs/build.cargo.log"
+    },
+    {
+      "id": "build.clippy",
+      "tool": "clippy",
+      "version": "1.89.0",
+      "property": "no clippy warnings",
+      "scope": "workspace",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "0.4",
+      "log": "logs/build.clippy.log"
+    },
+    {
+      "id": "build.no_unsafe",
+      "tool": "grep",
+      "version": "-",
+      "property": "no 'unsafe' in the implementation",
+      "scope": "implementation/rust/src",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "0.0",
+      "log": "logs/build.no_unsafe.log"
+    },
+    {
+      "id": "test.unit",
+      "tool": "cargo-test",
+      "version": "1.89.0",
+      "property": "R1-R4 examples; CLI exit codes and output",
+      "scope": "examples",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "0.2",
+      "log": "logs/test.unit.log"
+    },
+    {
+      "id": "test.proptest",
+      "tool": "proptest",
+      "version": "1.9.0",
+      "property": "R1-R5 properties vs independent oracles",
+      "scope": "random: 4096 cases per property",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "0.8",
+      "log": "logs/test.proptest.log"
+    },
+    {
+      "id": "test.mbt",
+      "tool": "quint-connect",
+      "version": "0.1.2 / quint v0.35.0",
+      "property": "implementation replays model traces (state equality per step)",
+      "scope": "300 random traces, N<=30, <=70 steps",
+      "assumptions": "trace generator = Quint simulator",
+      "status": "PASS",
+      "seconds": "33.1",
+      "log": "logs/test.mbt.log"
+    },
+    {
+      "id": "prove.lean",
+      "tool": "lean",
+      "version": "leanprover/lean4:v4.36.0 / mathlib v4.36.0",
+      "property": "all Lean theorems (spec, examples, Aeneas refinement)",
+      "scope": "unbounded (all naturals / all u64)",
+      "assumptions": "Lean kernel; Aeneas translation faithful",
+      "status": "PASS",
+      "seconds": "14.6",
+      "log": "logs/prove.lean.log"
+    },
+    {
+      "id": "prove.axioms",
+      "tool": "lean",
+      "version": "leanprover/lean4:v4.36.0",
+      "property": "theorems use only propext, Classical.choice, Quot.sound; no sorry",
+      "scope": "26 main theorems",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "33.6",
+      "log": "logs/prove.axioms.log"
+    },
+    {
+      "id": "prove.aeneas_drift",
+      "tool": "aeneas",
+      "version": "nightly-2026.11.27-0c19cd5",
+      "property": "committed Lean model == fresh Charon/Aeneas output of current Rust",
+      "scope": "classify, Generator, sequence",
+      "assumptions": "Charon/Aeneas",
+      "status": "PASS",
+      "seconds": "1.2",
+      "log": "logs/prove.aeneas_drift.log"
+    },
+    {
+      "id": "mc.typecheck",
+      "tool": "quint",
+      "version": "v0.35.0",
+      "property": "model is well-typed",
+      "scope": "spec/quint",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "0.7",
+      "log": "logs/mc.typecheck.log"
+    },
+    {
+      "id": "mc.simulate",
+      "tool": "quint",
+      "version": "v0.35.0",
+      "property": "safety (8 invariants)",
+      "scope": "random simulation: 2000 traces, MAX_N=30, 70 steps",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "16.6",
+      "log": "logs/mc.simulate.log"
+    },
+    {
+      "id": "mc.apalache.safety",
+      "tool": "apalache",
+      "version": "v0.63.0",
+      "property": "safety (8 invariants)",
+      "scope": "bounded: every execution of <=33 steps, all N<=15 (covers all reachable states)",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "17.4",
+      "log": "logs/mc.apalache.safety.log"
+    },
+    {
+      "id": "mc.tlc.safety",
+      "tool": "tlc",
+      "version": "v1.8.0",
+      "property": "safety (8 invariants) and deadlock freedom",
+      "scope": "exhaustive: all reachable states, all N<=30",
+      "assumptions": "-",
+      "status": "PASS",
+      "seconds": "4.6",
+      "log": "logs/mc.tlc.safety.log"
+    },
+    {
+      "id": "mc.tlc.termination",
+      "tool": "tlc",
+      "version": "v1.8.0",
+      "property": "eventually Done",
+      "scope": "exhaustive: all behaviors, all N<=30",
+      "assumptions": "weak fairness of step",
+      "status": "PASS",
+      "seconds": "4.4",
+      "log": "logs/mc.tlc.termination.log"
+    },
+    {
+      "id": "mc.tlc.every_number",
+      "tool": "tlc",
+      "version": "v1.8.0",
+      "property": "every k in 1..N is eventually output at position k",
+      "scope": "exhaustive: all behaviors, all N<=30",
+      "assumptions": "weak fairness of step",
+      "status": "PASS",
+      "seconds": "6.3",
+      "log": "logs/mc.tlc.every_number.log"
+    },
+    {
+      "id": "mc.tlc.no_fairness_control",
+      "tool": "tlc",
+      "version": "v1.8.0",
+      "property": "NEGATIVE CONTROL: termination without fairness must be violated",
+      "scope": "exhaustive, all N<=30",
+      "assumptions": "no fairness",
+      "status": "PASS",
+      "seconds": "4.5",
+      "log": "logs/mc.tlc.no_fairness_control.log"
+    },
+    {
+      "id": "impl.verus",
+      "tool": "verus",
+      "version": "0.2026.11.22.1ce6a59",
+      "property": "classify meets R1; step/sequence meet R3; no overflow/panic; loop terminates",
+      "scope": "unbounded (all u64 inputs)",
+      "assumptions": "Verus/Z3; vstd specs of Vec",
+      "status": "PASS",
+      "seconds": "0.9",
+      "log": "logs/impl.verus.log"
+    },
+    {
+      "id": "impl.kani",
+      "tool": "kani",
+      "version": "0.68.0 (CBMC 6.11.0)",
+      "property": "R1 for all u64; step for all states; boundaries; no overflow/panic",
+      "scope": "8 harnesses; 2 bounded (n<=6 unwind 8; n<1000 unwind 5)",
+      "assumptions": "CBMC; harness assumption current<=limit",
+      "status": "PASS",
+      "seconds": "98.8",
+      "log": "logs/impl.kani.log"
+    }
+  ]
+}

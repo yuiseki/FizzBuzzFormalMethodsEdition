@@ -4,7 +4,8 @@
 # The Quint module is translated to TLA+ by `quint compile`; the Apalache
 # library modules it EXTENDS (Apalache, Variants) are taken from the pinned
 # Apalache distribution. Deadlock checking is ON. Exit 0 iff TLC reports
-# "No error has been found".
+# "No error has been found". Set TLC_OUT=FILE to keep TLC's full output
+# (including any counterexample trace).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/toolchain.env"
@@ -28,4 +29,5 @@ echo "TLC: $(basename "$JAR") ${TLA_TOOLS_VERSION}; module $main; $kind $tla_nam
 java -Xmx2g -XX:+UseParallelGC -DTLA-Library="$work/lib" -cp "$JAR" tlc2.TLC \
   -workers 4 -config "$work/$main.cfg" -metadir "$work/states" "$work/$main.tla" 2>&1 | tee "$work/tlc.out" \
   | grep -E "TLC2 Version|No error|Error:|violated|Deadlock|states generated|depth of the complete|Finished in"
+[ -n "${TLC_OUT:-}" ] && cp "$work/tlc.out" "$TLC_OUT"
 grep -q "No error has been found" "$work/tlc.out"

@@ -148,8 +148,11 @@ proptest! {
 
     // R4: argument count other than one is rejected.
     #[test]
-    fn parse_rejects_wrong_arity(args in prop::collection::vec("[0-9]{1,3}", 0..5)) {
-        prop_assume!(args.len() != 1);
+    fn parse_rejects_wrong_arity(
+        args in prop_oneof![Just(0usize), 2usize..6]
+            .prop_flat_map(|len| prop::collection::vec("[0-9]{1,3}", len))
+    ) {
+        prop_assert!(args.len() != 1);
         prop_assert!(parse_limit(&args).is_err());
     }
 

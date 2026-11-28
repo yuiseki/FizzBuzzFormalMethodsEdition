@@ -35,7 +35,7 @@ run_check() {
   start=$(date +%s.%N)
   ( cd "$ROOT" && limited timeout "$TIMEOUT_SECS" "$@" ) > "$log" 2>&1
   code=$?
-  end=$(date +%s.%N); secs=$(printf '%.1f' "$(echo "$end - $start" | bc)")
+  end=$(date +%s.%N); secs=$(awk -v a="$start" -v b="$end" 'BEGIN { printf "%.1f", b - a }')
   if [ "${EXPECT:-pass}" = "fail" ]; then
     if [ $code -ne 0 ] && [ $code -ne 3 ] && [ $code -ne 124 ] && grep -qE "${EXPECT_PATTERN:-.}" "$log"; then status=PASS
     elif [ $code -eq 3 ]; then status=UNSUPPORTED
