@@ -60,6 +60,21 @@ if [ ! -s "$T/bin/tla2tools.jar" ]; then
   cp "$DL/tla2tools.jar" "$T/bin/tla2tools.jar"
 fi
 
+# Quint fetches its Rust evaluator and Apalache from the GitHub API on first
+# use; an unauthenticated CI runner is rate limited (HTTP 403) and the check
+# then fails for reasons unrelated to the model. Pre-place both, pinned, in
+# Quint's cache directory so that no verification step needs the network.
+QC="$HOME/.quint"
+if [ ! -x "$QC/rust-evaluator-$QUINT_EVALUATOR_VERSION/quint_evaluator" ]; then
+  fetch informalsystems/quint "evaluator/$QUINT_EVALUATOR_VERSION" quint_evaluator-x86_64-unknown-linux-gnu.tar.gz
+  mkdir -p "$QC/rust-evaluator-$QUINT_EVALUATOR_VERSION"
+  tar xzf "$DL/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz" -C "$QC/rust-evaluator-$QUINT_EVALUATOR_VERSION"
+fi
+if [ ! -d "$QC/apalache-dist-${APALACHE_VERSION#v}/apalache" ]; then
+  mkdir -p "$QC/apalache-dist-${APALACHE_VERSION#v}"
+  cp -r "$T/apalache/apalache-${APALACHE_VERSION#v}" "$QC/apalache-dist-${APALACHE_VERSION#v}/apalache"
+fi
+
 # cargo-mutants.
 if [ ! -x "$T/bin/cargo-mutants" ]; then
   fetch sourcefrog/cargo-mutants "$CARGO_MUTANTS_VERSION" cargo-mutants-x86_64-unknown-linux-gnu.tar.gz
