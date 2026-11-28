@@ -74,7 +74,7 @@ These check the **model**, not the Rust code.
 |---|---|---|
 | rustc / std | 1.89.0 | Compiles and runs the tests and the shipped binary. The shipped binary is compiled by this compiler, which is **not** the compiler used by Charon (nightly-2026-11-25), Verus (1.100.0) or Kani (nightly-2026-08-21). All source-level verification assumes these compilers agree on the semantics of the (small, stable) language subset used. |
 | Proptest | 1.9.0 | Random input generation and shrinking. |
-| quint-connect | 0.1.2 | Generates traces with the Quint simulator and replays them through `tests/model_based`. The model ↔ implementation correspondence in that driver is trusted (it is reviewed, and checked by mutants M01–M10). |
+| quint-connect | 0.1.2 | Generates traces with the Quint simulator and replays them through `tests/model_based`. The model ↔ implementation correspondence in that driver is trusted (it is reviewed; the mutation experiment shows it detects the `Generator` mutants M01–M04, M09, M10 and every model mutant, and cannot see `sequence()`, `render` or CLI mutants, which it does not drive). |
 | cargo-mutants | 27.1.0 | Generates mutants for the test suites. |
 
 ## Not trusted, because verified
