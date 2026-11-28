@@ -125,11 +125,27 @@ that instance). Neither says anything about larger N; C1 and C3 do.
 
 ### C7. The verification machinery detects real defects
 
-`tests/mutation` applies hand-written defects and runs every method. The
-results, including defects some methods miss and why, are in
-[VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md). A baseline run on the
-unmodified code must pass first; the equivalent mutant E01 must be missed by
-every method that is not syntax-sensitive.
+`tests/mutation` injects 14 implementation defects and 9 model defects and
+runs every method on each. A cell counts as a detection only if the tool
+itself reported a violated property; timeouts of checkers and resource-limit
+kills are reported as inconclusive. A baseline run on the unmodified code
+must pass first. Findings that matter for this assurance case
+([tests/mutation/README.md](tests/mutation/README.md) has the details and
+[VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md) the full matrix):
+
+- Every classification defect (M01–M03) is detected by every method.
+- An overflow that occurs only near `u64::MAX` (M05) is detected only by
+  Kani, Verus and Aeneas+Lean; every test suite misses it. This is the
+  concrete case for C2/C3 resting on proofs rather than tests.
+- Rendering and CLI defects (M11–M13) are detected only by tests (and, for
+  M11, Kani's bounded harness), consistent with C4/C5 being test evidence.
+- A wrong model definition (Q01) is invisible to all model checkers, because
+  the invariants reuse it, and is detected only by replaying the model
+  against the code (Quint Connect). This is why C6 is about the model and
+  the model ↔ code link is listed separately.
+- The equivalent mutant E01 is missed by every behavioral method (no false
+  alarms) and breaks the Aeneas+Lean proof script (proof maintenance cost,
+  not a bug).
 
 ## What is not guaranteed
 

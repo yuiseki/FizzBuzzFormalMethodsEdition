@@ -11,7 +11,7 @@ If one of these components is wrong, the corresponding guarantee may be void.
 |---|---|
 | The requirements in [SPECIFICATION.md](SPECIFICATION.md) and their formal transcriptions | A proof only shows that the code meets the *formal* statement. Whether `FizzBuzzSpec.classify`, the Quint invariants, the Verus `ensures` clauses and the Kani/Proptest oracles say what SPECIFICATION.md says is checked by human review (and partly by cross-checks between methods), not by a machine. |
 | Hardware, operating system, file system | All tools run on them. |
-| The scripts in `scripts/` and `tests/mutation/run.py` | They decide PASS/FAIL from exit codes and output. Mitigations: statuses are derived only from exit codes and explicit success lines; a negative control (`mc.tlc.no_fairness_control`) must fail; the mutation runner aborts unless its baseline passes on the unmodified code. |
+| The scripts in `scripts/` and `tests/mutation/run.py` | They decide PASS/FAIL from exit codes and output. Mitigations: statuses are derived only from exit codes and explicit success lines; a negative control (`mc.tlc.no_fairness_control`) must fail; the mutation runner aborts unless its baseline passes, and counts a failure as a detection only when the tool's own violation report is in the log; the comment-aware check for `sorry`/`axiom` (`scripts/lean/forbidden_tokens.py`) has a positive control recorded in its commit. Rationale for each: [scripts/README.md](scripts/README.md). |
 
 ## Lean 4 proofs (`spec/lean`, `verification/aeneas/proofs`)
 

@@ -55,7 +55,8 @@ before changing anything.
 make setup          # pinned tools into .tools/ (see scripts/toolchain.env)
 make verify         # every required check, then reports/latest/REPORT.md
 make build | test | prove | model-check | verify-impl   # one stage
-make mutation-test  # about 1 hour
+make mutation-quick # one mutant per detection pattern
+make mutation-test  # all mutants, about 30 minutes with 3 jobs; resumable
 ```
 
 On the maintainer's machine, wrap heavy commands in
@@ -77,3 +78,15 @@ Task procedures that were verified to work are in `skills/`:
 every non-equivalent mutant it detected before (or the regression is
 explained in VERIFICATION_MATRIX.md), and the documents that describe the
 changed behavior are updated to match what now runs.
+
+## Documentation conventions
+
+Explanations live next to the code they explain (file headers, `//!`/`///`,
+Lean `/-! -/` and `/-- -/`, Quint `//`). Say why the code exists, what it
+guarantees and what it does not, and which check covers it; do not restate
+what the code does line by line, and link instead of repeating an
+explanation that already exists elsewhere. Never put a line of code that a
+mutant in `tests/mutation/mutants.json` matches into a comment: mutants must
+match exactly once (`make build` checks this). Changing comments in
+`classify.rs` or `sequence.rs` moves source spans in the generated Lean
+file: rerun `scripts/aeneas_extract.sh`.
