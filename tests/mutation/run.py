@@ -15,8 +15,11 @@ Operational properties (each one exists because its absence hurt):
 * Every single result (one mutant x one method) is appended to
   reports/latest/mutation/results.jsonl and fsync'ed as soon as it is known.
   Tables are regenerated from that file after every mutant.
+* The run verifies the commit checked out at start (HEAD): copies are made
+  with `git archive`, so the working tree can be edited during a run.
+  Uncommitted changes are not verified; the runner says so.
 * Resuming is the default: a result is reused iff its key matches, where the
-  key hashes the verification-relevant sources (implementation/, spec/,
+  key hashes the verification-relevant sources of that commit (implementation/, spec/,
   verification/, tests/, scripts/, build manifests), the mutant definition
   and the method. Editing any of those invalidates the old results instead of
   silently reusing them. --fresh discards everything.
@@ -129,18 +132,20 @@ STOP = threading.Event()
 
 # ------------------------------------------------------------------ state
 
-def source_fingerprint():
-    """Hash of the verification-relevant files as they are in the working tree."""
-    files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-                            "--", *RELEVANT], cwd=ROOT, check=True,
-                           capture_output=True).stdout.split(b"\0")
+COMMIT = None  # the commit under test; copies are made from it, not from the working tree
+
+
+def source_fingerprint(commit):
+    """Hash of the verification-relevant files of `commit` (blob ids)."""
+    out = subprocess.run(["git", "ls-tree", "-r", commit, "--", *RELEVANT], cwd=ROOT, check=True,
+                         capture_output=True, text=True).stdout
     h = hashlib.sha256()
-    for f in sorted(x for x in files if x):
-        p = ROOT / f.decode()
-        name = f.decode()
+    for line in sorted(out.splitlines()):
+        meta, name = line.split("\t", 1)
         # The runner itself and Markdown cannot change what a verifier decides.
-        if p.is_file() and name != "tests/mutation/run.py" and not name.endswith(".md"):
-            h.update(f + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+        if name == "tests/mutation/run.py" or name.endswith(".md"):
+            continue
+        h.update((name + " " + meta.split()[2] + "\n").encode())
     return h.hexdigest()
 
 
@@ -287,16 +292,11 @@ def log_path(mid, method):
 
 
 def make_copy(tmp, use_cache):
-    files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                           cwd=ROOT, check=True, capture_output=True).stdout.split(b"\0")
-    for f in files:
-        if not f:
-            continue
-        src = ROOT / f.decode()
-        if src.is_file():
-            dst = tmp / f.decode()
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+    # Copies come from the commit recorded at start, so editing the working
+    # tree while a run is in progress cannot change what is being verified.
+    archive = subprocess.run(["git", "archive", "--format=tar", COMMIT], cwd=ROOT, check=True,
+                             capture_output=True).stdout
+    subprocess.run(["tar", "-x", "-C", str(tmp)], input=archive, check=True)
     os.symlink(ROOT / ".tools", tmp / ".tools")
     (tmp / ".lake").mkdir()
     os.symlink(ROOT / ".lake" / "packages", tmp / ".lake" / "packages")
@@ -539,9 +539,17 @@ def main():
     spec = json.loads((Path(__file__).parent / "mutants.json").read_text())
     pick = lambda m: (not only or m["id"] in only) and (a.mode == "full" or m["id"] in QUICK)
     LOGS.mkdir(parents=True, exist_ok=True)
-    ctx = Ctx(source_fingerprint(), load_state(a.fresh), {}, not a.no_cache)
-    print(f"source fingerprint {ctx.fp[:12]}; {len(ctx.done)} recorded results; "
-          f"mode {a.mode}; jobs {a.jobs}", flush=True)
+    global COMMIT
+    COMMIT = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
+                            capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", *RELEVANT], cwd=ROOT,
+                           capture_output=True, text=True).stdout.strip()
+    if dirty:
+        print("note: uncommitted changes are NOT part of this run (it verifies HEAD)", flush=True)
+    ctx = Ctx(source_fingerprint(COMMIT), load_state(a.fresh), {}, not a.no_cache)
+    print(f"commit {COMMIT[:12]}; source fingerprint {ctx.fp[:12]}; {len(ctx.done)} recorded "
+          f"results; mode {a.mode}; jobs {a.jobs}", flush=True)
+    (OUT / "commit.txt").write_text(COMMIT + "\n")
 
     def on_signal(signum, frame):
         STOP.set()
