@@ -1,4 +1,9 @@
 //! Command line entry point: wires arguments and standard streams to `cli`.
+//!
+//! Deliberately almost empty: everything here touches process-global state
+//! (arguments, stdout, exit status), which tests can only observe by running
+//! the binary (`implementation/rust/tests/cli.rs`). The write-error path
+//! (exit 1) is reviewed, not tested.
 use std::io::{self, BufWriter};
 use std::process::ExitCode;
 

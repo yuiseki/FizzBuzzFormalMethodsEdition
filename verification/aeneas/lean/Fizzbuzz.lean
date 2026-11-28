@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace fizzbuzz
 
 /-- [fizzbuzz::classify::Classification]
-    Source: 'implementation/rust/src/classify.rs', lines 11:0-16:1
+    Source: 'implementation/rust/src/classify.rs', lines 54:0-59:1
     Visibility: public -/
 @[discriminant isize]
 inductive classify.Classification where
@@ -31,7 +31,7 @@ inductive classify.Classification where
 | Number : Std.U64 → classify.Classification
 
 /-- [fizzbuzz::classify::classify]:
-    Source: 'implementation/rust/src/classify.rs', lines 43:0-53:1
+    Source: 'implementation/rust/src/classify.rs', lines 106:0-116:1
     Visibility: public -/
 def classify.classify (n : Std.U64) : Result classify.Classification := do
   let i ← n % 15#u64
@@ -48,20 +48,20 @@ def classify.classify (n : Std.U64) : Result classify.Classification := do
       else ok (classify.Classification.Number n)
 
 /-- [fizzbuzz::sequence::Generator]
-    Source: 'implementation/rust/src/sequence.rs', lines 14:0-19:1
+    Source: 'implementation/rust/src/sequence.rs', lines 74:0-79:1
     Visibility: public -/
 structure sequence.Generator where
   current : Std.U64
   limit : Std.U64
 
 /-- [fizzbuzz::sequence::{fizzbuzz::sequence::Generator}::new]:
-    Source: 'implementation/rust/src/sequence.rs', lines 26:4-28:5
+    Source: 'implementation/rust/src/sequence.rs', lines 88:4-90:5
     Visibility: public -/
 def sequence.Generator.new (limit : Std.U64) : Result sequence.Generator := do
   ok { current := 0#u64, limit }
 
 /-- [fizzbuzz::sequence::{fizzbuzz::sequence::Generator}::step]:
-    Source: 'implementation/rust/src/sequence.rs', lines 42:4-49:5
+    Source: 'implementation/rust/src/sequence.rs', lines 112:4-119:5
     Visibility: public -/
 def sequence.Generator.step
   (self : sequence.Generator) :
@@ -75,7 +75,7 @@ def sequence.Generator.step
   else ok (none, self)
 
 /-- [fizzbuzz::sequence::sequence]: loop 0:
-    Source: 'implementation/rust/src/sequence.rs', lines 71:4-73:5
+    Source: 'implementation/rust/src/sequence.rs', lines 149:4-151:5
     Visibility: public -/
 @[rust_loop]
 def sequence.sequence_loop
@@ -90,7 +90,7 @@ def sequence.sequence_loop
 partial_fixpoint
 
 /-- [fizzbuzz::sequence::sequence]:
-    Source: 'implementation/rust/src/sequence.rs', lines 58:0-75:1
+    Source: 'implementation/rust/src/sequence.rs', lines 136:0-153:1
     Visibility: public -/
 def sequence.sequence
   (n : Std.U64) : Result (alloc.vec.Vec classify.Classification) := do

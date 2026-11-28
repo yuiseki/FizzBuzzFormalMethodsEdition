@@ -14,7 +14,8 @@ if [ "$got" -ne "$expected" ]; then echo "FAIL: expected $expected axiom reports
 bad=$(grep -o "depends on axioms: \[.*\]" "$out" | sed 's/.*\[//; s/\]//' | tr ',' '\n' | sed 's/ //g' \
       | grep -v -x -e propext -e Classical.choice -e Quot.sound || true)
 if [ -n "$bad" ]; then echo "FAIL: unapproved axioms: $bad"; exit 1; fi
-if grep -rn --include=*.lean -E '\b(sorry|admit|sorryAx)\b|^\s*axiom\s' spec verification/aeneas/proofs scripts/lean | grep -v '^\S*:\s*--'; then
-  echo "FAIL: sorry/admit/axiom found in Lean sources"; exit 1
+# Comments may mention these words; code may not (see scripts/lean/forbidden_tokens.py).
+if ! python3 scripts/lean/forbidden_tokens.py spec verification/aeneas/proofs scripts/lean; then
+  echo "FAIL: sorry/admit/native_decide/axiom found in Lean code"; exit 1
 fi
 echo "PASS: $expected theorems use only propext, Classical.choice, Quot.sound"

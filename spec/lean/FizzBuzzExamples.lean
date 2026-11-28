@@ -1,8 +1,18 @@
-/-
-  Concrete examples of the specification, checked by the kernel (`rfl`).
-  These are proofs about specific inputs, not tests run by a program.
--/
 import FizzBuzzSpec
+
+/-!
+# Concrete outputs, proved
+
+`output 15 = "1\n2\nFizz…"` looks like a unit test, but it is a theorem:
+the kernel checks it by *definitional unfolding* (`rfl`: both sides reduce to
+the same value), with no compiled code involved. It is a sanity check that
+the specification produces the familiar output.
+
+This file is not a `module` (unlike `FizzBuzzSpec`), because core's `String`
+internals are not exposed to module files and `rfl` on whole strings fails
+there; see docs/adr/0006. `native_decide` would work but adds the axiom
+`Lean.ofReduceBool` (trusting the compiler), which the axiom audit forbids.
+-/
 
 namespace FizzBuzzSpec.Examples
 
