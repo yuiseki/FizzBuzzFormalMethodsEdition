@@ -1,0 +1,11 @@
+[package]
+name = "fizzbuzz-property-based-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fizzbuzz = { path = "../../implementation/rust" }
+
+[dev-dependencies]
+proptest = "=1.9.0"

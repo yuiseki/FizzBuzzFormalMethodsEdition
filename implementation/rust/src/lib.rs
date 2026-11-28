@@ -4,12 +4,13 @@
 //! - [`classify`]: number -> [`Classification`] (pure, total on `u64`)
 //! - [`render`]: [`Classification`] -> text
 //! - [`sequence`]: the ordered sequence for `1..=N`
-//! - the binary in `main.rs`: command line parsing and output
+//! - [`cli`] and the binary in `main.rs`: command line parsing and output
 //!
 //! See `SPECIFICATION.md` at the repository root for the requirements.
 #![forbid(unsafe_code)]
 
 pub mod classify;
+pub mod cli;
 pub mod render;
 pub mod sequence;
 

@@ -1,21 +1,8 @@
-//! Command line interface (SPECIFICATION.md, R4).
-use std::io::{self, BufWriter, Write};
+//! Command line entry point: wires arguments and standard streams to `cli`.
+use std::io::{self, BufWriter};
 use std::process::ExitCode;
 
-use fizzbuzz::{render, Generator};
-
-const USAGE: &str = "usage: fizzbuzz N    (N: decimal integer, 0 <= N <= 18446744073709551615)";
-
-/// Accept exactly one argument made of ASCII digits that fits in `u64`.
-fn parse_limit(args: &[String]) -> Result<u64, String> {
-    match args {
-        [arg] if !arg.is_empty() && arg.bytes().all(|b| b.is_ascii_digit()) => arg
-            .parse::<u64>()
-            .map_err(|_| format!("N is out of range: {arg}")),
-        [arg] => Err(format!("N is not a non-negative decimal integer: {arg:?}")),
-        _ => Err(String::from("expected exactly one argument")),
-    }
-}
+use fizzbuzz::cli::{parse_limit, write_output, EXIT_IO_ERROR, EXIT_USAGE, USAGE};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -23,20 +10,15 @@ fn main() -> ExitCode {
         Ok(n) => n,
         Err(msg) => {
             eprintln!("fizzbuzz: {msg}\n{USAGE}");
-            return ExitCode::from(2);
+            return ExitCode::from(EXIT_USAGE);
         }
     };
     let mut out = BufWriter::new(io::stdout().lock());
-    let mut g = Generator::new(limit);
-    while let Some(c) = g.step() {
-        if let Err(e) = writeln!(out, "{}", render(c)) {
+    match write_output(limit, &mut out) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
             eprintln!("fizzbuzz: write error: {e}");
-            return ExitCode::from(1);
+            ExitCode::from(EXIT_IO_ERROR)
         }
     }
-    if let Err(e) = out.flush() {
-        eprintln!("fizzbuzz: write error: {e}");
-        return ExitCode::from(1);
-    }
-    ExitCode::SUCCESS
 }

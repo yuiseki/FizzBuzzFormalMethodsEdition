@@ -5,9 +5,9 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-use crate::classify::{classify, Classification};
 #[cfg(verus_keep_ghost)]
 use crate::classify::classify_spec;
+use crate::classify::{classify, Classification};
 
 #[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
