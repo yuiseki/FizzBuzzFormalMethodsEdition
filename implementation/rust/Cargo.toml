@@ -1,0 +1,21 @@
+[package]
+name = "fizzbuzz"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Reference FizzBuzz implementation of the FizzBuzz Formal Methods Edition"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "fizzbuzz"
+path = "src/main.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+# `verus_keep_ghost` is set only when Verus compiles this code.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)', 'cfg(kani)'] }

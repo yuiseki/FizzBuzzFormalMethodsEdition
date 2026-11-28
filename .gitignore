@@ -1,0 +1,7 @@
+/.tools/
+target/
+.lake/
+/reports/runs/
+*.log
+_apalache-out/
+states/
